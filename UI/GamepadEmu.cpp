@@ -1160,17 +1160,17 @@ static bool IsGTAInVehicle() {
 			char buf[32]{};
 			if (fgets(buf, sizeof(buf), f)) {
 				uint32_t parsed = (uint32_t)strtoul(buf, nullptr, 16);
-				if (parsed >= 0x08800000 && parsed < 0x0C000000) {
+				if (parsed >= 0x08800000 && parsed < 0x0C000000 && (parsed & 3) == 0) {
 					carAddr = parsed;
 				}
 			}
 			fclose(f);
 		}
 	}
-	if (!Memory::IsValidAddress(carAddr)) {
+	if (!Memory::IsActive() || !Memory::IsValid4AlignedAddress(carAddr)) {
 		return false;
 	}
-	return Memory::Read_U32(carAddr) == 1;
+	return Memory::ReadUnchecked_U32(carAddr) == 1;
 }
 
 void GamepadEmuView::Update() {
