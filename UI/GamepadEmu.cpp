@@ -31,6 +31,9 @@
 #include "Core/Core.h"
 #include "Core/System.h"
 #include "Core/HLE/sceCtrl.h"
+#include "Core/MemMap.h"
+#include <cstdio>
+#include <cstdlib>
 #include "Core/ControlMapper.h"
 #include "UI/GamepadEmu.h"
 
@@ -1149,8 +1152,37 @@ GamepadEmuView::GamepadEmuView(const TouchControlConfig &config, float xres, flo
 	}
 }
 
+static bool IsGTAInVehicle() {
+	static uint32_t carAddr = 0x09417EEC;
+	static int frameCounter = 0;
+	if ((frameCounter++ % 120) == 0) {
+		if (FILE *f = fopen("/sdcard/APSP/PSP/SYSTEM/gta_car_addr.txt", "r")) {
+			char buf[32]{};
+			if (fgets(buf, sizeof(buf), f)) {
+				uint32_t parsed = (uint32_t)strtoul(buf, nullptr, 16);
+				if (parsed >= 0x08800000 && parsed < 0x0C000000) {
+					carAddr = parsed;
+				}
+			}
+			fclose(f);
+		}
+	}
+	if (!Memory::IsValidAddress(carAddr)) {
+		return false;
+	}
+	return Memory::Read_U32(carAddr) == 1;
+}
+
 void GamepadEmuView::Update() {
 	AnchorLayout::Update();
+	const bool inVehicle = IsGTAInVehicle();
+	for (auto view : views_) {
+		if (dynamic_cast<PSPStick *>(view) || dynamic_cast<PSPCustomStick *>(view)) {
+			view->SetVisibility(inVehicle ? UI::V_GONE : UI::V_VISIBLE);
+		} else if (dynamic_cast<CustomButton *>(view)) {
+			view->SetVisibility(inVehicle ? UI::V_VISIBLE : UI::V_GONE);
+		}
+	}
 	GamepadUpdateOpacity();
 
 	bool anyDown = false;
